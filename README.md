@@ -40,11 +40,26 @@ also wrote. Standard library only: no mesh package, no image package, no
 GPU. Then it iterates against structured failures and the frame it produced.
 Correctness is arithmetic rather than opinion, because the geometry is
 checked as well as the pixels: a torus either has Euler characteristic zero
-or it does not. Needs a C++23 compiler. [Details](docs/mesh.md).
+or it does not. Three cases: a torus, a sphere whose poles have to be
+handled, and a trefoil knot swept as a tube. Needs a C++23 compiler.
+[Details](docs/mesh.md).
 
 ```
 ./probe mesh selftest
 ./probe mesh run --model paste --task mr-01
+```
+
+It has a second arm for Metal. There the model writes one Metal Shading
+Language file, and a fixed host compiles it at run time and draws with it,
+with no vertex buffers, so the whole torus has to come out of the vertex
+index. The rules about winding, depth range and buffer layout are Metal's
+and not the model's, and the ladder checks them by drawing three times and
+comparing the frames. Needs a Mac to run live. The recorded frames are
+scored anywhere. [Details](docs/metal.md).
+
+```
+./probe metal selftest
+./probe metal run --model paste --task mt-01
 ```
 
 **Jeep test drive.** The suite ships a terrain and a vehicle mesh, and the
@@ -53,7 +68,9 @@ waypoints over a ramp and a cross slope. One self-contained C++ file, built
 against the real SDK. This is the one that tests whether a model can work
 inside somebody else's large versioned API rather than recite it, and the
 ladder separates a vehicle that will not sit still from one that will not
-steer from one that rolls on the slope. Needs a built PhysX 5;
+steer from one that rolls on the slope. Two more cases ask for other
+things of the same vehicle: a slalom that ends parked in a box, and a
+reverse out of a lane followed by a steep climb. Needs a built PhysX 5;
 `adaptors/physx-apple-silicon/` builds it on Apple Silicon, which upstream
 does not, and Linux and Windows use upstream presets.
 [Details](docs/jeep.md).
@@ -97,7 +114,8 @@ jd-01b   the wheels numbered the other way round, front is 2 and 3, with
 ```
 
 Both reached rung 7 on their first run, which is the result worth having:
-the ladders were not measuring the references.
+the ladders were not measuring the references. Every case added since has
+a second reference of its own, described in the page for its benchmark.
 
 ```
 ./probe jeep selftest
@@ -157,7 +175,21 @@ fabrication, and a model is marked down for knowing more than the harness.
 So the snapshots have a clock on them. Past 90 days the self-test says so,
 past 180 it fails, and `PROBE_ALLOW_STALE_SOURCES=1` downgrades that to a
 warning for anyone who has checked by hand that the vendor has not moved.
-`python3 suite/sources.py` prints what to re-read.
+
+Refreshing is one command. It fetches each vendor's own published source,
+compares it with the snapshot, and says what differs:
+
+```
+./probe knowledge refresh            # compare, change nothing
+./probe knowledge refresh --write    # redate what agrees, apply what can be derived
+```
+
+Vulkan's lists are derived from the registry, so a difference there is
+applied. For Metal and PhysX a difference is reported and left for a person
+to settle, because a symbol the vendor moved is a question about the items
+built on it and not only about the snapshot. A source that cannot be read is
+never treated as agreement. A workflow runs the refresh on the first of each
+month and opens a pull request with whatever it changed.
 
 ## Running against a model
 
@@ -173,15 +205,16 @@ parameter shapes you have actually observed for your models, and pass
 ```
 probe                     one entry point for everything
 suite/                    knowledge benchmark, and the shared runner
-harness/                  geometry and jeep benchmarks: predicates, ladders, references
-assets/                   the terrain, the jeep, and where each came from
-fixtures/                 recorded trajectories, so the jeep ladder is testable without PhysX
+harness/                  geometry, Metal and jeep benchmarks: predicates, ladders, references
+assets/                   the terrains, the jeep, and where each came from
+fixtures/                 recorded runs, so the jeep ladder is testable without PhysX
+                          and the Metal ladder without a Mac
 sources/                  dated snapshots of vendor documentation
 cases/                    task and item definitions
 adaptors/                 PhysX 5 for Apple Silicon
 archive/                  four instruments about reasoning rather than knowledge
 docs/                     the long form for each benchmark
-.github/                  the self test, on every push
+.github/                  the self test on every push, and the monthly source refresh
 ```
 
 ## Requirements
@@ -190,7 +223,7 @@ Python 3.8 or later for everything. PyYAML to read the task files. A C++23
 compiler for the geometry benchmark, verified on Apple clang 21 with libc++
 and on GCC with libstdc++. Pillow is
 optional and only converts frames for feedback. A built PhysX 5 for the jeep
-benchmark.
+benchmark. A Mac with the Xcode command line tools for the Metal arm.
 
 MIT. PhysX itself is NVIDIA's, under its own licence, and nothing from its
 source tree is copied here.

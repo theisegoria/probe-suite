@@ -1,0 +1,16 @@
+{
+ "compiled": true,
+ "frames": {
+  "culled": "culled.ppm",
+  "lit": "lit.ppm",
+  "relit": "relit.ppm"
+ },
+ "functions": [
+  "fragment_main",
+  "vertex_main"
+ ],
+ "host_ok": true,
+ "pipeline": true,
+ "size": 128,
+ "vertices": 6912
+}
