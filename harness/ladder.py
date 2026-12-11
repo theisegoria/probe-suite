@@ -95,6 +95,11 @@ def evaluate(task, workdir, compile_result, run_result):
                 return _fail(5, "bounding box on axis %d is [%.3f, %.3f], the spec calls "
                                 "for [%.3f, %.3f] within %.3f"
                              % (axis, lo_got, hi_got, lo_want, hi_want, tol), desc)
+    mel = want("max_edge_length")
+    if mel is not None and desc["longest_edge"] > mel:
+        return _fail(5, "the longest edge is %.3f, the spec allows at most %.3f: "
+                        "some vertices are joined to the wrong neighbours"
+                     % (desc["longest_edge"], mel), desc)
     checks.append("topology matches the spec")
 
     if not img_spec:
@@ -162,6 +167,8 @@ def feedback(result, task):
                   % (geo["signed_volume"],
                      tuple(round(x, 3) for x in geo["bbox_min"]),
                      tuple(round(x, 3) for x in geo["bbox_max"]))]
+        if "longest_edge" in geo:
+            lines += ["  longest edge %.3f" % geo["longest_edge"]]
     im = d.get("image")
     if im:
         lines += ["", "What your image actually is:",

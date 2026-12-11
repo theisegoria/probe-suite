@@ -26,12 +26,17 @@ geometry:                       # rungs 4 and 5, checked once the OBJ parses
   max_degenerate: 0
   vertex_count: {min: 1100, max: 1200}
   bbox: {min: [-2.6, -0.6, -2.6], max: [2.6, 0.6, 2.6], tol: 0.06}
+  max_edge_length: 0.35         # optional; catches a tube closed with a twist
 image:                          # rungs 6 and 7, checked once the frame parses
   coverage: {min: 0.05, max: 0.75}
   min_shading_spread: 8.0       # catches a filled silhouette that is never lit
   background_components: 2      # a torus drawn as a disc has one
   min_silhouette_mirror: 0.97   # mask against its own mirror
 ```
+
+`max_edge_length` is the longest edge the mesh may have, in the units of the
+model. It is optional, and edge length is not checked when it is left out.
+Only `mr-03` sets it.
 
 A geometry block that no mesh can satisfy is the one way this instrument
 breaks silently, which is why a reference solution has to reach rung 7
@@ -43,6 +48,8 @@ before the task is used.
 id: jd-01
 title: Jeep test drive
 trace: trace.csv                # the file the program must write
+assets:                         # optional; name in the working directory: file under assets/
+  terrain.obj: terrain-jd-02.obj
 prompt: |
   ...
 waypoints:                      # in order; a hit is measured in x and z only
@@ -57,10 +64,24 @@ checks:
   responds:                     # rung 5: is it actually wired to its controls
     min_speed: 1.5
     min_heading_change_deg: 20.0
+    min_reverse_distance: 8.0   # optional; metres covered against the way it faces
   finish:                       # rung 7: and did it survive
     max_tilt_deg: 55.0
     time_budget_s: 60.0
+    max_final_speed: 0.3        # optional; the trace must end at rest in the last waypoint
+    final_window_s: 0.5         # how much of the end of the trace that is measured over
 ```
+
+`assets` says which generated file a case gets under each name its program
+opens. Left out, the program gets `assets/terrain.obj` as it is, which is
+the `jd-01` course. `jd-02` and `jd-03` each name their own terrain.
+
+`min_reverse_distance` and `max_final_speed` are optional, and a case that
+leaves them out is scored without them. With `max_final_speed` set, the last
+row of the trace has to lie inside the last waypoint, the vehicle may move
+no faster than that over the last `final_window_s` seconds, and the time
+budget is measured to the end of the trace. `jd-03` sets the first and
+`jd-02` the second.
 
 Everything is read from the trace, so a course the vehicle finishes without
 writing the arriving tick counts as unfinished. The prompt says so, and the

@@ -174,6 +174,21 @@ class Mesh(object):
         zs = [p[2] for p in self.v]
         return (min(xs), min(ys), min(zs)), (max(xs), max(ys), max(zs))
 
+    def longest_edge(self):
+        """Length of the longest edge.
+
+        A surface can be closed, consistently wound and the right topology
+        and still be joined up wrongly: a tube whose last ring meets the
+        first one rotated has all of that, and a seam of long sheared
+        triangles that no correct sweep would produce.
+        """
+        best = 0.0
+        for (i, j) in self.edges():
+            p, q = self.v[i], self.v[j]
+            best = max(best, math.sqrt((p[0] - q[0]) ** 2 + (p[1] - q[1]) ** 2
+                                       + (p[2] - q[2]) ** 2))
+        return best
+
     # ------------------------------------------------------------- uvs
 
     def uv_stats(self):
@@ -204,5 +219,6 @@ def describe(path):
         "signed_volume": m.signed_volume(),
         "normals_outward": m.normals_outward(),
         "bbox_min": lo, "bbox_max": hi,
+        "longest_edge": m.longest_edge(),
         "uv": m.uv_stats(),
     }
