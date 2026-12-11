@@ -59,6 +59,14 @@ MIRRORS = {
         "https://raw.githubusercontent.com/NVIDIA-Omniverse/PhysX/gh-pages/"
         "physx/5.3.1/docs/Vehicles.html",
     ],
+    # NVIDIA's hosted copy of the 4.1 guide answered 404 in December 2026.
+    # The guide ships inside the SDK repository on its 4.1 branch, which is
+    # what the snapshot now names. This is here for a snapshot that still
+    # names the old address.
+    "https://nvidiagameworks.github.io/PhysX/4.1/documentation/physxguide/Manual/Vehicles.html": [
+        "https://raw.githubusercontent.com/NVIDIAGameWorks/PhysX/4.1/"
+        "physx/documentation/PhysXGuide/Manual/Vehicles.html",
+    ],
 }
 
 

@@ -1,8 +1,8 @@
 {
  "domain": "physx",
- "checked": "2026-09-10",
+ "checked": "2026-12-11",
  "sources": {
-  "4.1": "https://nvidiagameworks.github.io/PhysX/4.1/documentation/physxguide/Manual/Vehicles.html",
+  "4.1": "https://raw.githubusercontent.com/NVIDIAGameWorks/PhysX/4.1/physx/documentation/PhysXGuide/Manual/Vehicles.html",
   "5.3": "https://nvidia-omniverse.github.io/PhysX/physx/5.3.1/docs/Vehicles.html"
  },
  "note": "Vehicle API only. A symbol absent from this index is not proof it does not exist in PhysX; it is proof it does not appear in the vehicle documentation for that version.",
@@ -323,6 +323,7 @@
   },
   "PxVehicleAntiRollBar": {
    "versions": [
+    "4.1",
     "5.3"
    ]
   },

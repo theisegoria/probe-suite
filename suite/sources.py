@@ -30,7 +30,7 @@ REFRESH = {
     ],
     "physx": [
         ("4.1 vehicle symbols",
-         "https://nvidiagameworks.github.io/PhysX/4.1/documentation/physxguide/Manual/Vehicles.html"),
+         "https://raw.githubusercontent.com/NVIDIAGameWorks/PhysX/4.1/physx/documentation/PhysXGuide/Manual/Vehicles.html"),
         ("5.3 vehicle symbols and the deprecation list",
          "https://nvidia-omniverse.github.io/PhysX/physx/5.3.1/docs/Vehicles.html"),
     ],
