@@ -441,7 +441,7 @@
     "5.3"
    ]
   },
-  "PxVehicleMultiWheelDriveDifferentialComponent": {
+  "PxVehicleMultiWheelDriveDifferentialStateComponent": {
    "versions": [
     "5.3"
    ]

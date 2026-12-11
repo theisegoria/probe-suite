@@ -126,7 +126,9 @@ def knowledge(argv):
         return _delegate("suite.report", argv[1:])
     if argv and argv[0] == "sources":
         return _delegate("suite.sources", argv[1:])
-    print("usage: ./probe knowledge {selftest|generate|run|report|sources} [options]")
+    if argv and argv[0] == "refresh":
+        return _delegate("suite.refresh", argv[1:])
+    print("usage: ./probe knowledge {selftest|generate|run|report|sources|refresh} [options]")
     return 2
 
 

@@ -8,9 +8,10 @@ name: self test
 # recorded trajectories instead. Those cover rungs 3 to 7, which is where
 # all the judgement lives, and fabricated build results cover 0 to 2. The
 # live jeep test runs on a machine with the SDK, and refreshes the
-# recordings when the reference changes:
+# recordings when a reference changes. --case limits it to one task:
 #
 #   python3 harness/selftest_jeep.py --record fixtures/jeep
+#   python3 harness/selftest_jeep.py --record fixtures/jeep --case jd-02
 
 on:
   push:
