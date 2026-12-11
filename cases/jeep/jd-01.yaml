@@ -6,8 +6,10 @@ prompt: |
   vehicle work under PhysX 5 and drives it around a course. It will be
   compiled against the PhysX 5 SDK, which is already built. The harness
   supplies the include path and links PhysXExtensions, PhysXVehicle,
-  PhysX, PhysXPvdSDK, PhysXCooking, PhysXCommon and PhysXFoundation
-  statically, with PX_PHYSX_STATIC_LIB defined. Include what you need from
+  PhysX, PhysXPvdSDK, PhysXCommon and PhysXFoundation statically, with
+  PX_PHYSX_STATIC_LIB defined. PhysXCooking is linked as well where the
+  SDK still ships it as a separate library: from PhysX 5.12 the cooking
+  functions are part of PhysXCommon. Include what you need from
   PxPhysicsAPI.h and vehicle/PxVehicleAPI.h. The vehicle types live in
   namespace physx.
 

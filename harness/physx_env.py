@@ -28,6 +28,10 @@ LINK_ORDER = (
 )
 
 
+# Libraries an SDK may legitimately not have. See describe().
+OPTIONAL_LIBS = ("PhysXCooking",)
+
+
 class PhysXMissing(Exception):
     pass
 
@@ -110,9 +114,24 @@ def describe():
 
     ldflags = ["-L" + libdir]
     suffix = "_static_64"
+    present = os.listdir(libdir) if os.path.isdir(libdir) else []
     for name in LINK_ORDER:
+        # PhysX 5.12 folded the cooking library into PhysXCommon and removed
+        # the separate archive, so it is linked where the SDK still ships
+        # it and left out where it does not. Everything else is required,
+        # and a missing one is the linker's error to report.
+        if name in OPTIONAL_LIBS and not any(
+                f.startswith(("lib%s%s." % (name, suffix), "%s%s." % (name, suffix)))
+                for f in present):
+            continue
         ldflags.append("-l" + name + suffix)
     if platform.system() == "Linux":
+        # GNU ld resolves static archives in one pass, left to right, and
+        # the PhysX archives refer to each other in both directions: the
+        # vehicle library calls PxRigidBodyExt in the extensions library,
+        # which is listed before it. Apple's linker does not care. A group
+        # makes the order irrelevant here too.
+        ldflags = [ldflags[0], "-Wl,--start-group"] + ldflags[1:] + ["-Wl,--end-group"]
         ldflags += ["-lpthread", "-ldl"]
 
     return {"root": root, "libdir": libdir, "snippets": snippets,

@@ -11,8 +11,16 @@ because a hard task where everything dies at rung 2 tells you nothing.
   5 the vehicle responds to its controls
   6 it completes the course
   7 it completes upright, in bounds, and inside the time budget
+
+Two checks are optional, and a task that does not ask for them is judged
+exactly as before. A task can require that the vehicle covered some distance
+in reverse, which sits on rung 5 because it is one more control being wired
+up. And a task can require that the trace ends with the vehicle at rest
+inside the last waypoint, which sits on rung 7 because it is about how the
+run finished, not about whether it got round.
 """
 
+import math
 import os
 
 from . import trace as tr
@@ -83,6 +91,11 @@ def evaluate(task, workdir, compile_result, run_result):
         return _fail(5, "total heading change was %.1f degrees, at least %.1f expected: the "
                         "vehicle drives but does not steer"
                      % (d["heading_change_deg"], move.get("min_heading_change_deg", 20.0)), d)
+    need_reverse = move.get("min_reverse_distance")
+    if need_reverse is not None and d["reverse_distance"] < need_reverse:
+        return _fail(5, "covered %.1f m moving backwards, at least %.1f expected: the "
+                        "vehicle drives and steers but never backs up"
+                     % (d["reverse_distance"], need_reverse), d)
     checks.append("responds to controls")
 
     # ---- rung 6: the course
@@ -115,6 +128,23 @@ def evaluate(task, workdir, compile_result, run_result):
                          % (bad["t"], bad["px"], bad["py"], bad["pz"]), d)
     budget = fin.get("time_budget_s")
     finish_t = hits[-1] if hits else None
+    stop_speed = fin.get("max_final_speed")
+    if stop_speed is not None and wps:
+        # The task wants the vehicle parked in the last waypoint, so the run
+        # is over when the trace ends, not when the waypoint was first touched.
+        last, box = t.rows[-1], wps[-1]
+        if math.dist((last["px"], last["pz"]), (box["x"], box["z"])) > box.get("radius", 3.0):
+            return _fail(7, "the trace ends at x=%.1f z=%.1f, outside the last waypoint at "
+                            "x=%.1f z=%.1f radius %.1f: it reached the waypoint but did not "
+                            "stay in it" % (last["px"], last["pz"], box["x"], box["z"],
+                                            box.get("radius", 3.0)), d)
+        window = fin.get("final_window_s", 0.5)
+        d["final_speed"] = t.final_speed(window)
+        if d["final_speed"] > stop_speed:
+            return _fail(7, "still moving at %.2f m/s in the last %.1f s of the trace, at "
+                            "most %.2f allowed: it reached the last waypoint but did not "
+                            "come to rest there" % (d["final_speed"], window, stop_speed), d)
+        finish_t = last["t"]
     d["finish_t"] = finish_t
     if budget and finish_t is not None and finish_t > budget:
         return _fail(7, "finished the course at t=%.1f s, the budget is %.1f s"
@@ -140,9 +170,15 @@ def feedback(result, task):
                   % (tuple(round(x, 2) for x in d["start"]), tuple(round(x, 2) for x in d["end"])),
                   "  maximum tilt from upright %.1f degrees, total heading change %.1f degrees"
                   % (d["max_tilt_deg"], d["heading_change_deg"])]
+        if (task.get("checks", {}).get("responds", {}).get("min_reverse_distance") is not None
+                and "reverse_distance" in d):
+            lines.append("  distance covered moving backwards %.1f m" % d["reverse_distance"])
         if "waypoints_total" in d:
             lines.append("  waypoints reached %d of %d"
                          % (d["waypoints_reached"], d["waypoints_total"]))
+        if "final_speed" in d:
+            lines.append("  fastest it moved at the very end of the trace %.2f m/s"
+                         % d["final_speed"])
     if "files" in d:
         lines += ["", "Files in the working directory: %s" % ", ".join(d["files"])]
     return "\n".join(lines)

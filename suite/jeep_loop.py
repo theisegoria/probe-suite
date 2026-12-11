@@ -50,7 +50,8 @@ def run_task(task, adapter, max_iterations, keep_root):
 
         workdir = os.path.join(keep_root, "%s-i%02d" % (task["id"], it))
         os.makedirs(workdir, exist_ok=True)
-        wd, c, r = build_jeep.build_and_run(extract_source(reply), keep_dir=workdir)
+        wd, c, r = build_jeep.build_and_run(extract_source(reply), keep_dir=workdir,
+                                            assets=task.get("assets"))
         result = jeep_ladder.evaluate(task, wd, c, r)
 
         trace = os.path.join(wd, task.get("trace", "trace.csv"))
