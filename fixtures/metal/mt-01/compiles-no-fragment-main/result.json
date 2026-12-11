@@ -1,0 +1,13 @@
+{
+ "compiled": true,
+ "frames": {},
+ "functions": [
+  "fragment_shader",
+  "vertex_main"
+ ],
+ "host_ok": true,
+ "pipeline": false,
+ "pipeline_error": "there is no function named fragment_main",
+ "size": 128,
+ "vertices": 6912
+}

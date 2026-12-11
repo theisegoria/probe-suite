@@ -36,12 +36,20 @@ def _snippet_objects(env, cxx):
     return objs
 
 
-def prepare(workdir):
-    """Give the submission the assets it is told it has."""
+def prepare(workdir, assets=None):
+    """Give the submission the assets it is told it has.
+
+    Every task tells the program to open assets/terrain.obj. Which terrain
+    that is depends on the task: its `assets` block maps the name the program
+    sees onto a file under assets/, and a name it does not mention is copied
+    as itself, which is all jd-01 has ever needed.
+    """
+    assets = assets or {}
     dst = os.path.join(workdir, "assets")
     os.makedirs(dst, exist_ok=True)
     for name in ("terrain.obj", "jeep.obj"):
-        shutil.copyfile(os.path.join(ROOT, "assets", name), os.path.join(dst, name))
+        shutil.copyfile(os.path.join(ROOT, "assets", assets.get(name, name)),
+                        os.path.join(dst, name))
 
 
 def compile_cpp(source_text, workdir, cxx=None):
@@ -82,10 +90,10 @@ def run_exe(exe, workdir):
     return {"ok": True, "exit": 0, "stdout": p.stdout or "", "stderr": p.stderr or ""}
 
 
-def build_and_run(source_text, keep_dir=None, cxx=None):
+def build_and_run(source_text, keep_dir=None, cxx=None, assets=None):
     workdir = keep_dir or tempfile.mkdtemp(prefix="probe-jeep-")
     os.makedirs(workdir, exist_ok=True)
-    prepare(workdir)
+    prepare(workdir, assets)
     c = compile_cpp(source_text, workdir, cxx=cxx)
     if not c["ok"]:
         return workdir, c, {"ok": False, "why": "not run: compilation failed"}

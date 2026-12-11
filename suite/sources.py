@@ -8,7 +8,8 @@ time, which is what keeps the instrument publishable.
 
 Refreshing needs network access. It is deliberately a separate step from
 running, so a run never silently changes its own ground truth halfway
-through a comparison.
+through a comparison. suite/refresh.py does it: it re-reads each vendor,
+reports where a snapshot differs, and writes only when asked.
 """
 
 import datetime as dt
@@ -22,14 +23,14 @@ DIR = os.path.join(ROOT, "sources")
 
 REFRESH = {
     "vulkan": [
-        ("promoted_to_core, new_commands, new_structures",
+        ("promoted_to_core, new_commands, new_structures, as a person reads them",
          "https://docs.vulkan.org/spec/latest/appendices/versions.html"),
-        ("full registry, if you want more than the appendix carries",
+        ("the registry the appendix is generated from, which is what the refresh reads",
          "https://raw.githubusercontent.com/KhronosGroup/Vulkan-Docs/main/xml/vk.xml"),
     ],
     "physx": [
         ("4.1 vehicle symbols",
-         "https://nvidiagameworks.github.io/PhysX/4.1/documentation/physxguide/Manual/Vehicles.html"),
+         "https://raw.githubusercontent.com/NVIDIAGameWorks/PhysX/4.1/physx/documentation/PhysXGuide/Manual/Vehicles.html"),
         ("5.3 vehicle symbols and the deprecation list",
          "https://nvidia-omniverse.github.io/PhysX/physx/5.3.1/docs/Vehicles.html"),
     ],
@@ -110,10 +111,10 @@ def report_freshness(today=None):
             bad += 1
         elif state == "warn":
             print("  sources/%s.json was checked %d days ago. Past %d it will fail: "
-                  "python3 suite/sources.py" % (domain, age, FAIL_DAYS))
+                  "./probe knowledge refresh" % (domain, age, FAIL_DAYS))
         else:
             print("  sources/%s.json was checked %d days ago, over the %d day limit. "
-                  "Refresh it: python3 suite/sources.py" % (domain, age, FAIL_DAYS))
+                  "Refresh it: ./probe knowledge refresh" % (domain, age, FAIL_DAYS))
             bad += 1
     if bad and os.environ.get(OVERRIDE):
         print("  %s is set, so a stale snapshot is a warning here rather than a failure."
@@ -135,9 +136,11 @@ def main():
         for label, url in REFRESH.get(d, []):
             print("         %s\n           %s" % (label, url))
         print()
-    print("These snapshots are copies of vendor documentation. To refresh one,")
-    print("re-read the URLs above and rewrite the JSON, then bump `checked`.")
-    print("suite/recheck.py lists what each cached fact is supposed to say.")
+    print("These snapshots are copies of vendor documentation.")
+    print("./probe knowledge refresh re-reads the vendors and reports what differs;")
+    print("add --write to record the result. The URLs above are what it reads,")
+    print("and where to look when it says a difference needs a person.")
+    print("suite/recheck.py lists what each fixed case is supposed to say.")
 
 
 if __name__ == "__main__":

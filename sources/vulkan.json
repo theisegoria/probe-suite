@@ -1,6 +1,6 @@
 {
  "domain": "vulkan",
- "checked": "2026-09-10",
+ "checked": "2026-12-11",
  "sources": {
   "versions_appendix": "https://docs.vulkan.org/spec/latest/appendices/versions.html",
   "registry": "https://registry.khronos.org/vulkan/",

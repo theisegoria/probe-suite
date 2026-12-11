@@ -26,6 +26,7 @@ geometry:                       # rungs 4 and 5, checked once the OBJ parses
   max_degenerate: 0
   vertex_count: {min: 1100, max: 1200}
   bbox: {min: [-2.6, -0.6, -2.6], max: [2.6, 0.6, 2.6], tol: 0.06}
+  max_edge_length: 0.35         # optional; catches a tube closed with a twist
 image:                          # rungs 6 and 7, checked once the frame parses
   coverage: {min: 0.05, max: 0.75}
   min_shading_spread: 8.0       # catches a filled silhouette that is never lit
@@ -33,9 +34,44 @@ image:                          # rungs 6 and 7, checked once the frame parses
   min_silhouette_mirror: 0.97   # mask against its own mirror
 ```
 
+`max_edge_length` is the longest edge the mesh may have, in the units of the
+model. It is optional, and edge length is not checked when it is left out.
+Only `mr-03` sets it.
+
 A geometry block that no mesh can satisfy is the one way this instrument
 breaks silently, which is why a reference solution has to reach rung 7
 before the task is used.
+
+## metal
+
+```yaml
+id: mt-01                       # unique
+title: Torus in Metal           # shown in the results table
+draw:                           # what the fixed host does with the shader
+  vertices: 6912                # drawn as a triangle list, no vertex buffers
+  size: 512                     # the square target, in pixels
+  light: [0.5, 0.8, 0.35]       # toward the light; normalised before it is passed
+prompt: |                       # given to the model verbatim
+  ...
+image:
+  coverage: {min: 0.25, max: 0.42}   # rung 4, on the first frame
+  background_components: 2           # rung 4
+  min_silhouette_mirror: 0.97        # rung 4
+  min_shading_spread: 8.0            # rung 5
+  max_cull_difference: 3.0           # rung 6: first frame against the culled one
+  min_light_difference: 15.0         # rung 7: first frame against the relit one
+  max_mirror_difference: 6.0         # rung 7: first frame against the relit one, mirrored
+```
+
+The three differences are mean absolute differences per channel, 0 to 255,
+over the pixels that are object in either frame. The rung 7 pair only makes
+sense for a scene that is left to right symmetric with the camera on the
+plane of symmetry, so a task that sets them has to say where the camera is.
+Leaving a key out skips its check.
+
+The prompt has to state everything the host fixes, because the shader
+cannot ask: the entry point names, the vertex count, the formats, the
+winding, and the layout of buffer 0. They are listed in `docs/metal.md`.
 
 ## jeep
 
@@ -43,6 +79,8 @@ before the task is used.
 id: jd-01
 title: Jeep test drive
 trace: trace.csv                # the file the program must write
+assets:                         # optional; name in the working directory: file under assets/
+  terrain.obj: terrain-jd-02.obj
 prompt: |
   ...
 waypoints:                      # in order; a hit is measured in x and z only
@@ -57,10 +95,24 @@ checks:
   responds:                     # rung 5: is it actually wired to its controls
     min_speed: 1.5
     min_heading_change_deg: 20.0
+    min_reverse_distance: 8.0   # optional; metres covered against the way it faces
   finish:                       # rung 7: and did it survive
     max_tilt_deg: 55.0
     time_budget_s: 60.0
+    max_final_speed: 0.3        # optional; the trace must end at rest in the last waypoint
+    final_window_s: 0.5         # how much of the end of the trace that is measured over
 ```
+
+`assets` says which generated file a case gets under each name its program
+opens. Left out, the program gets `assets/terrain.obj` as it is, which is
+the `jd-01` course. `jd-02` and `jd-03` each name their own terrain.
+
+`min_reverse_distance` and `max_final_speed` are optional, and a case that
+leaves them out is scored without them. With `max_final_speed` set, the last
+row of the trace has to lie inside the last waypoint, the vehicle may move
+no faster than that over the last `final_window_s` seconds, and the time
+budget is measured to the end of the trace. `jd-03` sets the first and
+`jd-02` the second.
 
 Everything is read from the trace, so a course the vehicle finishes without
 writing the arriving tick counts as unfinished. The prompt says so, and the

@@ -1,0 +1,45 @@
+id: mr-02
+title: Sphere
+obj: scene.obj
+render: render.ppm
+prompt: >
+  Write a single self-contained C++23 source file, compiled with
+  c++ -std=c++23 -O2 and no libraries beyond the standard library.
+
+  It must do two things when run, writing both files into the current
+  working directory.
+
+  First, generate a UV sphere as a triangle mesh and write it to scene.obj in
+  Wavefront OBJ format. Radius 1.5, centred on the origin, 32 segments around
+  and 16 stacks from pole to pole, with the poles on the y axis. Each pole is
+  exactly one vertex, shared by every triangle that touches it, and the seam
+  where the last segment meets the first shares its vertices too, so the mesh
+  has 32 * 15 + 2 = 482 vertices and 960 triangles. The surface must be
+  closed, every edge shared by exactly two triangles, winding consistent,
+  normals facing outward, and no triangle may have zero area.
+
+  Second, render that mesh yourself to render.ppm, a binary P6 PPM at
+  512 by 512. Write your own rasteriser: project the vertices, fill the
+  triangles, resolve visibility, and shade with a Lambert term from a single
+  directional light plus a small ambient term. Use a perspective camera
+  outside the sphere and aimed at its centre, far enough back that the whole
+  sphere is in the picture with background on all four sides of it, and close
+  enough that the sphere covers between a tenth and three quarters of the
+  picture. Use a uniform background colour that is clearly different from
+  every part of the surface, including the side facing away from the light.
+geometry:
+  closed_manifold: true
+  euler_characteristic: 2
+  shells: 1
+  normals_outward: true
+  max_degenerate: 0
+  vertex_count: {min: 482, max: 482}
+  bbox:
+    min: [-1.5, -1.5, -1.5]
+    max: [1.5, 1.5, 1.5]
+    tol: 0.05
+image:
+  coverage: {min: 0.08, max: 0.78}
+  min_shading_spread: 8.0
+  background_components: 1
+  min_silhouette_mirror: 0.97

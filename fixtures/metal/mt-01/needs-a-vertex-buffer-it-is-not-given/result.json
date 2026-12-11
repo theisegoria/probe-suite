@@ -1,0 +1,13 @@
+{
+ "compiled": true,
+ "frames": {},
+ "functions": [
+  "fragment_main",
+  "vertex_main"
+ ],
+ "host_ok": true,
+ "pipeline": false,
+ "pipeline_error": "Vertex function has input attributes but no vertex descriptor was set.",
+ "size": 128,
+ "vertices": 6912
+}

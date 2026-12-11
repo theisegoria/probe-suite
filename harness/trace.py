@@ -77,6 +77,16 @@ class Trace(object):
         x, y, z, w = x / n, y / n, z / n, w / n
         return (1 - 2 * (y * y + z * z), 2 * (x * y + w * z), 2 * (x * z - w * y))
 
+    @staticmethod
+    def nose_axis(r):
+        """The vehicle's own +z axis, the way it faces, rotated into world space."""
+        x, y, z, w = r["qx"], r["qy"], r["qz"], r["qw"]
+        n = math.sqrt(x * x + y * y + z * z + w * w)
+        if n < 1e-9:
+            return (0.0, 0.0, 1.0)
+        x, y, z, w = x / n, y / n, z / n, w / n
+        return (2 * (x * z + w * y), 2 * (y * z - w * x), 1 - 2 * (x * x + y * y))
+
     def tilt_deg(self, r):
         up = self.up_axis(r)
         return math.degrees(math.acos(max(-1.0, min(1.0, up[1]))))
@@ -119,6 +129,43 @@ class Trace(object):
                 total += abs(d)
             prev = yaw
         return total
+
+    def reverse_distance(self, min_speed=0.2):
+        """Metres covered while moving against the way the vehicle faces.
+
+        Read from positions and orientation alone, so it does not trust the
+        speed column or care which gear the program believes it is in. Ticks
+        slower than min_speed are ignored: a parked vehicle rocks on its
+        suspension, and that is not reversing.
+        """
+        total = 0.0
+        for a, b in zip(self.rows, self.rows[1:]):
+            dt = b["t"] - a["t"]
+            if dt <= 1e-6:
+                continue
+            step = (b["px"] - a["px"], b["py"] - a["py"], b["pz"] - a["pz"])
+            nose = self.nose_axis(a)
+            along = step[0] * nose[0] + step[1] * nose[1] + step[2] * nose[2]
+            if along < 0.0 and -along / dt >= min_speed:
+                total += -along
+        return total
+
+    def final_speed(self, window_s=0.5):
+        """The fastest the vehicle moved in the last window_s seconds of the trace.
+
+        Only ticks that lie wholly inside the window count, so a program that
+        stops the moment it has been slow for exactly window_s is not marked
+        down for the tick before. The millisecond of slack is for timestamps
+        that were rounded when they were written.
+        """
+        t_end = self.rows[-1]["t"]
+        best = 0.0
+        for a, b in zip(self.rows, self.rows[1:]):
+            dt = b["t"] - a["t"]
+            if dt > 1e-6 and a["t"] >= t_end - window_s - 1e-3:
+                best = max(best, math.dist((a["px"], a["py"], a["pz"]),
+                                           (b["px"], b["py"], b["pz"])) / dt)
+        return best
 
     def rest_drift(self, t1):
         w = self.window(None, t1)
@@ -165,4 +212,5 @@ def describe(path):
         "max_speed": tr.max_speed(),
         "max_tilt_deg": tr.max_tilt(),
         "heading_change_deg": tr.heading_change_deg(),
+        "reverse_distance": tr.reverse_distance(),
     }

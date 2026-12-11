@@ -8,9 +8,14 @@ name: self test
 # recorded trajectories instead. Those cover rungs 3 to 7, which is where
 # all the judgement lives, and fabricated build results cover 0 to 2. The
 # live jeep test runs on a machine with the SDK, and refreshes the
-# recordings when the reference changes:
+# recordings when a reference changes. --case limits it to one task:
 #
 #   python3 harness/selftest_jeep.py --record fixtures/jeep
+#   python3 harness/selftest_jeep.py --record fixtures/jeep --case jd-02
+#
+# The Metal ladder is in the same position on this runner, which has no
+# Metal, and is handled the same way: recorded frames here, and the live
+# test in the macOS job below.
 
 on:
   push:
@@ -50,4 +55,41 @@ jobs:
       # quietly lost its compiler would report a green build having checked
       # three of the four things it can check here, which is worse than red.
       - name: Self test
-        run: ./probe selftest --require knowledge,tools,jeep-offline,mesh
+        run: ./probe selftest --require knowledge,tools,jeep-offline,metal-offline,mesh
+
+  # The Metal arm can only be proved where there is Metal. GitHub's Apple
+  # silicon runners have a Metal device, so the live self test runs there,
+  # with everything else a Mac can check alongside it: the mesh references
+  # against Apple's compiler and standard library, in particular.
+  metal:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install what the harness reads and draws with
+        run: python3 -m pip install --upgrade pyyaml pillow
+
+      - name: What this machine can run
+        run: ./probe doctor
+
+      - name: Self test
+        run: ./probe selftest --require knowledge,tools,jeep-offline,metal-offline,mesh,metal
+
+      # The offline step scores recordings of the live one. When a reference
+      # or a mutant changes, the recordings change with it, and this is where
+      # to get them without a Mac: download the artifact and unpack it over
+      # fixtures/metal.
+      - name: Record the runs the offline self test scores
+        if: always()
+        run: python3 harness/selftest_metal.py --record recordings
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: metal-recordings
+          path: recordings
+          if-no-files-found: ignore

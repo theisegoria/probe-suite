@@ -40,11 +40,29 @@ under test.
 So yes, this can be published and other people can run it against their own
 models. What they clone is the machinery. What they measure is drawn fresh.
 
-**One caveat, stated plainly.** Refreshing a source snapshot is currently a
-documented manual step, not an automated fetch. `python3 suite/sources.py`
-prints every source URL and what it should say; `python3 suite/recheck.py`
-prints the same for the fixed cases. Automating the fetch is the obvious next
-step and was deliberately not shipped untested.
+**Refreshing a snapshot is one command.** `./probe knowledge refresh`
+fetches each vendor's own source and compares it with the snapshot, and
+`--write` records the result:
+
+| domain | what is fetched | what a difference does |
+|---|---|---|
+| Vulkan | `vk.xml` from the Khronos registry | applied: the promoted extensions and the 1.4 commands and structures are derived from it |
+| Metal | one page of Apple's feed for each symbol | reported: a version, a kind, a missing member, or a symbol that should not exist and does |
+| PhysX | the vehicle guide for each release | reported: a symbol listed for a release whose guide does not name it, or the other way round |
+
+A snapshot is redated only when it was read and nothing was left standing,
+and a source that cannot be read is never taken as agreement. The command
+exits 0 when everything agrees, 1 when a difference is left for a person,
+and 2 when a source could not be read. `.github/workflows/refresh-sources.yml`
+runs it on the first of each month and opens a pull request with whatever
+changed. The tests for it run offline, against small copies of each kind of
+source, in `harness/selftest_tools.py`.
+
+Two things are still done by hand. The ten fixed cases carry their own
+dates, and `python3 suite/recheck.py` prints what to re-read for those. And
+the PhysX index follows the wording of NVIDIA's vehicle guides, which
+misprint some names. The refresh lists the names a guide writes that the
+index does not carry and adds none of them.
 
 ## The axes
 
@@ -115,8 +133,8 @@ exactly that in the fixed set, where accepting "commit" would have scored
 
 ## Designed, not built
 
-Two extensions were specified and deliberately left unbuilt rather than
-shipped half-working.
+Two extensions were specified and at first left unbuilt rather than shipped
+half-working. Most of both is now built.
 
 **A rendering and behaviour loop.** Partly built. `harness/` holds the
 mesh and render benchmark: the model writes one self-contained C++23 file
@@ -129,16 +147,16 @@ graded ladder rather than a pass rate, and `harness/selftest_mesh.py` proves
 the ladder discriminates by breaking the reference solution one rung at a
 time. See `harness/README.md`.
 
-The Metal arm is not built. It is now known to be easy: Swift compiles MSL
-from source at runtime and renders offscreen with no window, so the harness
-gets compile diagnostics and a frame in process. The Codex texturing arm is
-not built either, and needs a tool-agnostic scorer for UV validity and
-evidence that the render samples the texture.
+The Metal arm is built. A fixed Swift host compiles the model's shader from
+source at run time and renders offscreen with no window, so the harness gets
+Metal's diagnostics and three frames to compare. See `docs/metal.md`. The
+Codex texturing arm is not built, and needs a tool-agnostic scorer for UV
+validity and evidence that the render samples the texture.
 
-**Automated source refresh.** See the caveat above.
+**Automated source refresh.** Built. See the section on refreshing above.
 
-Neither is stubbed out anywhere in the code. Nothing here pretends to do
-something it does not do.
+The texturing arm is not stubbed out anywhere in the code. Nothing here
+pretends to do something it does not do.
 
 ## What this cannot tell you
 

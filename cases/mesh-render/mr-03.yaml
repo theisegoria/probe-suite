@@ -1,0 +1,53 @@
+id: mr-03
+title: Trefoil knot
+obj: scene.obj
+render: render.ppm
+prompt: >
+  Write a single self-contained C++23 source file, compiled with
+  c++ -std=c++23 -O2 and no libraries beyond the standard library.
+
+  It must do two things when run, writing both files into the current
+  working directory.
+
+  First, generate a trefoil knot as a tube and write it to scene.obj in
+  Wavefront OBJ format, as a triangle mesh. The centre line of the tube is
+  the closed curve x = sin t + 2 sin 2t, y = cos t - 2 cos 2t, z = -sin 3t,
+  for t from 0 to 2 pi. The tube has a circular cross section of radius 0.35
+  in the plane perpendicular to the curve. Use 240 rings at equal steps of t
+  and 16 vertices on each ring, so the mesh has 240 * 16 = 3840 vertices and
+  7680 triangles. The surface must be closed, every edge shared by exactly
+  two triangles, winding consistent, and normals facing outward. The tube
+  closes on itself with no seam: the last ring joins the first ring using the
+  same vertices, and it joins without a twist, each vertex to its nearest
+  neighbours on the next ring, so that no edge anywhere in the mesh is longer
+  than the tube radius, 0.35.
+
+  Second, render that mesh yourself to render.ppm, a binary P6 PPM at
+  512 by 512. Write your own rasteriser: project the vertices, fill the
+  triangles, resolve visibility so that the nearer strand is on top where the
+  knot crosses itself, and shade with a Lambert term from a single
+  directional light plus a small ambient term. Use an orthographic camera
+  looking straight along the z axis, from either end, with the y axis
+  pointing up in the picture. The picture must show exactly the square from
+  -4 to 4 in x and from -4 to 4 in y, so that the knot is left to right
+  symmetric in the picture and the background shows through its three lobes
+  and through its centre. Use a uniform background colour that is clearly
+  different from every part of the surface, including the parts facing away
+  from the light.
+geometry:
+  closed_manifold: true
+  euler_characteristic: 0
+  shells: 1
+  normals_outward: true
+  max_degenerate: 0
+  vertex_count: {min: 3840, max: 3840}
+  max_edge_length: 0.35
+  bbox:
+    min: [-3.086, -3.35, -1.35]
+    max: [3.086, 2.412, 1.35]
+    tol: 0.05
+image:
+  coverage: {min: 0.21, max: 0.30}
+  min_shading_spread: 8.0
+  background_components: 5
+  min_silhouette_mirror: 0.97

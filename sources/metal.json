@@ -1,6 +1,6 @@
 {
  "domain": "metal",
- "checked": "2026-09-10",
+ "checked": "2026-12-11",
  "sources": {
   "feed": "https://developer.apple.com/tutorials/data/documentation/<framework>/<symbol>.json",
   "whats_new": "https://developer.apple.com/metal/whats-new/"

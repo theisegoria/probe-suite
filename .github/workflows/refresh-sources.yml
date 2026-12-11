@@ -1,0 +1,93 @@
+name: refresh sources
+
+# The snapshots in sources/ are dated copies of vendor documentation, and
+# the self test fails once one is 180 days old. This re-reads the vendors
+# every month, so the date moves for the right reason: because something
+# looked.
+#
+# When a snapshot agrees with its vendor the only change is its date. The
+# change is committed to a branch and offered as a pull request, never
+# pushed to main. When a vendor has moved in a way that needs a person, or
+# could not be reached, that snapshot is left alone, the run fails, and its
+# log says what differs and where.
+#
+# On a pull request that touches the refresh or the snapshots, it only
+# compares and writes nothing.
+
+on:
+  schedule:
+    - cron: "0 6 1 * *"
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "suite/refresh.py"
+      - "suite/sources.py"
+      - "sources/**"
+      - ".github/workflows/refresh-sources.yml"
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install what the suite reads its files with
+        run: python3 -m pip install --upgrade pyyaml
+
+      - name: Compare the snapshots with the vendors
+        if: github.event_name == 'pull_request'
+        run: ./probe knowledge refresh
+
+      # The status is kept rather than acted on here, so that the snapshots
+      # which did agree are still offered when another one did not.
+      - name: Refresh the snapshots
+        if: github.event_name != 'pull_request'
+        id: refresh
+        run: |
+          set +e
+          ./probe knowledge refresh --write
+          echo "status=$?" >> "$GITHUB_OUTPUT"
+
+      # A pull request opened by a workflow does not start other workflows,
+      # so the scoring is proved against the refreshed snapshots here.
+      - name: Prove the scoring still holds on the refreshed snapshots
+        if: github.event_name != 'pull_request'
+        run: ./probe knowledge selftest
+
+      - name: Offer what changed as a pull request
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if git diff --quiet -- sources; then
+            echo "No snapshot changed."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B refresh-sources
+          git add sources
+          git commit -m "Refresh the source snapshots against the vendors"
+          git push --force origin refresh-sources
+          if gh pr view refresh-sources --json state --jq .state 2>/dev/null | grep -q OPEN; then
+            echo "The open pull request for refresh-sources now has this refresh."
+          elif ! gh pr create --base "${{ github.event.repository.default_branch }}" \
+                --head refresh-sources \
+                --title "Refresh the source snapshots" \
+                --body "Written by ./probe knowledge refresh --write. The log of the run that opened this says what was compared and what, if anything, differed."; then
+            echo "::warning::The branch refresh-sources was pushed, but this workflow is not allowed to open pull requests. Open one from the branch, or allow it under Settings, Actions, General."
+          fi
+
+      - name: Fail if a vendor moved or could not be read
+        if: github.event_name != 'pull_request' && steps.refresh.outputs.status != '0'
+        run: |
+          echo "The refresh exited ${{ steps.refresh.outputs.status }}. See the Refresh the snapshots step."
+          exit 1
