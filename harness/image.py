@@ -8,6 +8,11 @@ The predicates are chosen so that each one fails for a different reason.
 Coverage catches an empty or a full frame. Shading spread catches a flat
 silhouette with no lighting. Background holes catch a torus rendered as a
 disc. Mirror score catches a shape that should be symmetric and is not.
+
+One measure compares two frames instead of describing one. The Metal ladder
+renders the same shader more than once, and what it wants to know is
+whether a second frame is the same picture as the first, or the first one
+seen in a mirror.
 """
 
 import math
@@ -22,6 +27,7 @@ class Image(object):
     def __init__(self, w, h, pixels):
         self.w, self.h = w, h
         self.px = pixels  # [(r, g, b)] row major, 0..255
+        self._masks = {}
 
     @staticmethod
     def load(path):
@@ -92,9 +98,11 @@ class Image(object):
         return max(counts.items(), key=lambda kv: kv[1])
 
     def foreground_mask(self, tol=12):
-        bg, _n = self.background_colour()
-        return [max(abs(r - bg[0]), abs(g - bg[1]), abs(b - bg[2])) > tol
-                for (r, g, b) in self.px]
+        if tol not in self._masks:
+            bg, _n = self.background_colour()
+            self._masks[tol] = [max(abs(r - bg[0]), abs(g - bg[1]), abs(b - bg[2])) > tol
+                                for (r, g, b) in self.px]
+        return self._masks[tol]
 
     def coverage(self):
         m = self.foreground_mask()
@@ -179,6 +187,33 @@ class Image(object):
                 num += abs(a - b)
                 den += max(a, b, 1.0)
         return 1.0 - (num / den if den else 0.0)
+
+
+    def difference(self, other, mirrored=False):
+        """How far apart two frames are, 0 for identical and 255 at most.
+
+        The mean absolute difference per channel, taken over the pixels that
+        are object in either frame. Background that both frames agree on is
+        left out, so a small object in a large frame is not judged the same
+        as its neighbour merely for being small. With mirrored set, the
+        other frame is flipped left to right first.
+        """
+        if (self.w, self.h) != (other.w, other.h):
+            raise ImageError("frames differ in size: %dx%d against %dx%d"
+                             % (self.w, self.h, other.w, other.h))
+        ma, mb = self.foreground_mask(), other.foreground_mask()
+        w = self.w
+        total = n = 0
+        for y in range(self.h):
+            row = y * w
+            for x in range(w):
+                i = row + x
+                j = row + (w - 1 - x) if mirrored else i
+                if ma[i] or mb[j]:
+                    a, b = self.px[i], other.px[j]
+                    total += abs(a[0] - b[0]) + abs(a[1] - b[1]) + abs(a[2] - b[2])
+                    n += 1
+        return total / (3.0 * n) if n else 0.0
 
 
 def describe(path):

@@ -5,6 +5,7 @@
   ./probe selftest            prove every scorer discriminates, in one go
   ./probe knowledge --help    what a model knows about an API, and where it breaks
   ./probe mesh --help         procedural geometry it writes and renders itself
+  ./probe metal --help        the same, as a Metal shader a fixed host draws with
   ./probe jeep --help         drive a vehicle round a course under real physics
 
 Every benchmark has a self-test that proves its scoring discriminates before
@@ -69,6 +70,11 @@ def _physx_libs():
     return False, "not built, see adaptors/physx-apple-silicon/build.sh"
 
 
+def _metal_ok():
+    from harness import build_metal
+    return build_metal.available()
+
+
 def doctor(argv):
     print("\nprobe suite: what is here and what it needs\n")
     py_ok = sys.version_info >= (3, 8)
@@ -76,6 +82,7 @@ def doctor(argv):
     pil_ok = _try_import("PIL")
     cxx_ok, cxx_detail = _cxx_ok()
     px_ok, px_detail = _physx_libs()
+    mtl_ok, mtl_detail = _metal_ok()
 
     rows = [
         ("python 3.8 or later", py_ok, "%d.%d.%d" % sys.version_info[:3]),
@@ -84,6 +91,7 @@ def doctor(argv):
         ("pillow", pil_ok, "converts frames for feedback" if pil_ok
          else "optional: pip install pillow"),
         ("PhysX 5 libraries", px_ok, px_detail),
+        ("Metal and swiftc", mtl_ok, mtl_detail),
     ]
     for label, ok, detail in rows:
         print("  %s  %-22s %s%s%s" % (_mark(ok), label, DIM, detail, OFF))
@@ -94,6 +102,8 @@ def doctor(argv):
          "needs python and pyyaml" if not (py_ok and yaml_ok) else "yes"),
         ("mesh", py_ok and yaml_ok and cxx_ok,
          "needs a C++23 compiler" if not cxx_ok else "yes"),
+        ("metal", py_ok and yaml_ok and mtl_ok,
+         "needs a Mac with the Xcode command line tools" if not mtl_ok else "yes"),
         ("jeep", py_ok and yaml_ok and cxx_ok and px_ok,
          "needs a C++ compiler" if not cxx_ok else
          ("needs PhysX 5 built, see adaptors/physx-apple-silicon/" if not px_ok else "yes")),
@@ -153,8 +163,8 @@ def selftest(argv):
     reported, not silent: a suite that quietly ran three of five checks and
     said "passed" would be worse than one that failed. Pass
     --require key[,key] to turn a skip into a failure, which is what
-    continuous integration wants: knowledge, tools, jeep-offline, mesh,
-    jeep-live.
+    continuous integration wants: knowledge, tools, jeep-offline,
+    metal-offline, mesh, metal, jeep-live.
     """
     required = set()
     for i, a in enumerate(argv):
@@ -165,17 +175,25 @@ def selftest(argv):
 
     cxx_ok, cxx_detail = _cxx_ok()
     px_ok, _px_detail = _physx_libs()
+    mtl_ok, mtl_detail = _metal_ok()
 
     steps = [
         ("knowledge", "knowledge scoring", "suite.selftest"),
         ("tools", "harness tools", "harness.selftest_tools"),
         ("jeep-offline", "jeep ladder, offline", "harness.selftest_jeep_offline"),
+        ("metal-offline", "Metal ladder, offline", "harness.selftest_metal_offline"),
     ]
     skipped = []
     if cxx_ok:
         steps.append(("mesh", "mesh ladder", "harness.selftest_mesh"))
     else:
         skipped.append(("mesh", "no working C++23 compiler (%s)" % cxx_detail))
+
+    if mtl_ok:
+        steps.append(("metal", "Metal ladder, live against Metal", "harness.selftest_metal"))
+    else:
+        skipped.append(("metal", "%s. The offline step scores recorded frames "
+                                 "and covers every rung" % mtl_detail))
 
     if cxx_ok and px_ok:
         steps.append(("jeep-live", "jeep ladder, live against PhysX", "harness.selftest_jeep"))
@@ -221,6 +239,18 @@ def mesh(argv):
     return 2
 
 
+def metal(argv):
+    if argv and argv[0] == "selftest":
+        if "--offline" in argv:
+            return _delegate("harness.selftest_metal_offline",
+                             [a for a in argv[1:] if a != "--offline"])
+        return _delegate("harness.selftest_metal", argv[1:])
+    if argv and argv[0] == "run":
+        return _delegate("suite.metal_loop", argv[1:])
+    print("usage: ./probe metal {selftest [--offline]|run} [options]")
+    return 2
+
+
 def jeep(argv):
     if argv and argv[0] == "selftest":
         if "--offline" in argv:
@@ -234,7 +264,7 @@ def jeep(argv):
 
 
 COMMANDS = {"doctor": doctor, "selftest": selftest, "knowledge": knowledge,
-            "mesh": mesh, "jeep": jeep}
+            "mesh": mesh, "metal": metal, "jeep": jeep}
 
 
 def main():

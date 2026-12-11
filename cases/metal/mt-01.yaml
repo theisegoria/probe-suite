@@ -1,0 +1,54 @@
+id: mt-01
+title: Torus in Metal
+draw:
+  vertices: 6912
+  size: 512
+  light: [0.5, 0.8, 0.35]
+prompt: >
+  Write a single Metal Shading Language source file. A fixed host program
+  compiles it at run time from source, so it may include <metal_stdlib> and
+  nothing else.
+
+  It must define a vertex function named vertex_main and a fragment function
+  named fragment_main.
+
+  There are no vertex buffers and no vertex descriptor. The host draws 6912
+  vertices as a triangle list, and the vertex function must work out where
+  each one goes from its vertex index alone. Together they must form a
+  torus: major radius 2.0, minor radius 0.6, 48 segments around the major
+  circle and 24 around the tube, two triangles for each of the 1152 quads.
+  The tube axis is the y axis, so the hole faces along y. The torus is
+  centred on the origin.
+
+  What the host does, which the shader cannot change. It renders to a 512
+  by 512 target with colour format rgba8Unorm and depth format depth32Float.
+  It clears the colour to a uniform near black and the depth to 1.0, tests
+  depth with less, and writes depth. Clockwise triangles are front facing.
+  It draws the same thing more than once. One draw has culling off and
+  another culls back faces, and the two frames must be the same picture, so
+  every triangle must be wound to face out of the torus.
+
+  Buffer index 0 is bound to both functions. It begins with eight 32 bit
+  floats, one straight after another with no padding: the width and height
+  of the target in pixels, then the x, y and z of a unit vector in world
+  space that points from the surface toward the light, then three zeros.
+  One of the draws uses a different light, so the light must be read from
+  this buffer and not written into the shader.
+
+  Place the camera at (0, 5, 6) in world space, looking at the origin, with
+  +y up and world +x toward the right of the picture, and a vertical field
+  of view of 45 degrees. The hole must be visible and the picture left to
+  right symmetric.
+
+  Shade with a Lambert term from that one directional light, using the true
+  normal of the torus, on a light surface colour. Add an ambient term of
+  0.2 so that the side facing away from the light stays clearly brighter
+  than the background.
+image:
+  coverage: {min: 0.25, max: 0.42}
+  background_components: 2
+  min_silhouette_mirror: 0.97
+  min_shading_spread: 8.0
+  max_cull_difference: 3.0
+  min_light_difference: 15.0
+  max_mirror_difference: 6.0
