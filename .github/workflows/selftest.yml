@@ -12,6 +12,10 @@ name: self test
 #
 #   python3 harness/selftest_jeep.py --record fixtures/jeep
 #   python3 harness/selftest_jeep.py --record fixtures/jeep --case jd-02
+#
+# The Metal ladder is in the same position on this runner, which has no
+# Metal, and is handled the same way: recorded frames here, and the live
+# test in the macOS job below.
 
 on:
   push:
@@ -51,7 +55,7 @@ jobs:
       # quietly lost its compiler would report a green build having checked
       # three of the four things it can check here, which is worse than red.
       - name: Self test
-        run: ./probe selftest --require knowledge,tools,jeep-offline,mesh
+        run: ./probe selftest --require knowledge,tools,jeep-offline,metal-offline,mesh
 
   # The Metal arm can only be proved where there is Metal. GitHub's Apple
   # silicon runners have a Metal device, so the live self test runs there,

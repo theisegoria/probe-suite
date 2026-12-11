@@ -58,9 +58,11 @@ CASES = [
             ("depth range of another API", 3,
              # A projection that puts the near plane at -1, as OpenGL does,
              # with the planes drawn in close around the torus. Metal clips
-             # everything nearer than the middle of that range.
+             # everything nearer than the middle of that range, which with
+             # these planes is 7.33 from the camera: the near third of the
+             # torus, well past the inner edge of the hole.
              ("const float near = 0.1;\n    const float far = 50.0;",
-              "const float near = 5.0;\n    const float far = 11.0;"),
+              "const float near = 5.5;\n    const float far = 11.0;"),
              ("(view.z - near) * far / (far - near),",
               "((far + near) * view.z - 2.0 * far * near) / (far - near),")),
             ("flat colour, never lit", 4,

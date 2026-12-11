@@ -1,0 +1,9 @@
+{
+ "compile_error": "program_source:10:1: error: expected unqualified-id\nthis is not a shader;\n^\n",
+ "compiled": false,
+ "frames": {},
+ "host_ok": true,
+ "pipeline": false,
+ "size": 128,
+ "vertices": 6912
+}

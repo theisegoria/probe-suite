@@ -20,7 +20,7 @@ import tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from harness import fit_jeep, mesh, physx_env, trace as tr  # noqa: E402
+from harness import fit_jeep, image, mesh, metal_ladder, physx_env, trace as tr  # noqa: E402
 from suite import refresh, sources  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -579,6 +579,115 @@ def test_refresh(tmp):
 
 # ------------------------------------------------------------ freshness
 
+# ---------------------------------------------- frame comparison, Metal ladder
+
+BACKGROUND = (5, 5, 10)
+
+
+def write_frame(path, size, paint):
+    """A square P6 frame: paint(x, y) gives a colour, or None for background."""
+    body = bytearray()
+    for y in range(size):
+        for x in range(size):
+            body.extend(paint(x, y) or BACKGROUND)
+    with open(path, "wb") as fh:
+        fh.write(b"P6\n%d %d\n255\n" % (size, size))
+        fh.write(bytes(body))
+
+
+def ring(size, lit_from):
+    """A ring centred in the frame, brighter toward one side.
+
+    lit_from is +1 for the right, -1 for the left, 0 for flat grey, and
+    None for a ring with the left half missing.
+    """
+    c = (size - 1) / 2.0
+
+    def paint(x, y):
+        d = math.hypot(x - c, y - c)
+        if not (0.2 * size <= d <= 0.4 * size):
+            return None
+        if lit_from is None:
+            return (200, 200, 200) if x > c else None
+        level = int(140 + lit_from * 100 * (x - c) / (0.4 * size))
+        return (level, level, level)
+    return paint
+
+
+def metal_run(tmp, name, lit, culled, relit, size=48):
+    """A working directory as the Metal host would leave it."""
+    wd = os.path.join(tmp, "metal-" + name)
+    os.makedirs(wd)
+    frames = {}
+    for key, paint in (("lit", lit), ("culled", culled), ("relit", relit)):
+        if paint is not None:
+            frames[key] = key + ".ppm"
+            write_frame(os.path.join(wd, frames[key]), size, paint)
+    return wd, {"host_ok": True, "compiled": True, "pipeline": True, "frames": frames}
+
+
+def test_metal(tmp):
+    a = os.path.join(tmp, "a.ppm")
+    b = os.path.join(tmp, "b.ppm")
+    write_frame(a, 48, ring(48, +1))
+    write_frame(b, 48, ring(48, -1))
+    right, left = image.Image.load(a), image.Image.load(b)
+    check("a frame is no different from itself", right.difference(right), 0.0)
+    check("lit from the other side is a different frame", right.difference(left) > 40, True)
+    near("but it is the first frame in a mirror", right.difference(left, mirrored=True), 0.0, 1.0)
+    check("a frame is not its own mirror when lit from one side",
+          right.difference(right, mirrored=True) > 40, True)
+    small = os.path.join(tmp, "small.ppm")
+    write_frame(small, 24, ring(24, +1))
+    try:
+        right.difference(image.Image.load(small))
+        check("frames of two sizes cannot be compared", "compared", "refused")
+    except image.ImageError:
+        check("frames of two sizes cannot be compared", "refused", "refused")
+
+    task = {"image": {"coverage": {"min": 0.2, "max": 0.5}, "background_components": 2,
+                      "min_silhouette_mirror": 0.97, "min_shading_spread": 8.0,
+                      "max_cull_difference": 3.0, "min_light_difference": 15.0,
+                      "max_mirror_difference": 6.0}}
+
+    def rung(name, lit, culled, relit, **report):
+        wd, result = metal_run(tmp, name, lit, culled, relit)
+        result.update(report)
+        return metal_ladder.evaluate(task, wd, result)
+
+    good = ring(48, +1)
+    check("a ring that follows the light reaches the top",
+          rung("good", good, good, ring(48, -1))["rung"], 7)
+    check("a compile error stops at the first rung",
+          rung("nocompile", None, None, None, compiled=False, pipeline=False,
+               compile_error="error: unknown type name")["rung"], 0)
+    check("a shader with no pipeline stops at the second",
+          rung("nopipe", None, None, None, pipeline=False,
+               pipeline_error="there is no function named fragment_main")["rung"], 1)
+    check("a pipeline that draws no frame stops at the third",
+          rung("noframe", None, None, None)["rung"], 2)
+    empty = rung("empty", lambda x, y: None, lambda x, y: None, lambda x, y: None)
+    check("an empty frame stops at the third", empty["rung"], 2)
+    check("half a ring stops at the silhouette",
+          rung("half", ring(48, None), ring(48, None), ring(48, None))["rung"], 3)
+    flat = ring(48, 0)
+    check("a flat grey ring stops at the lighting", rung("flat", flat, flat, flat)["rung"], 4)
+    check("a picture that changes when back faces are culled stops at the winding",
+          rung("inside-out", good, flat, ring(48, -1))["rung"], 5)
+    stuck = rung("stuck", good, good, good)
+    check("a light that does not move stops at the last rung", stuck["rung"], 6)
+    check("and the reason says so", "moving the light" in stuck["why"], True)
+    wrong = rung("wrong", good, good, flat)
+    check("a light that moves the wrong way stops there too", wrong["rung"], 6)
+    check("and the reason is the mirror", "mirror image" in wrong["why"], True)
+    gone = rung("hung", good, None, None, host_ok=False,
+                host_why="the host did not finish within 90s")
+    check("a host that stopped part way keeps the rungs it reached", gone["rung"], 5)
+    check("and says why it stopped", gone["why"], "the host did not finish within 90s")
+    check("feedback for a failure names the rung",
+          metal_ladder.feedback(stuck, task).startswith("Reached rung 6 of 7. Failed at rung 7"), True)
+
+
 def quietly(fn, *a):
     """report_freshness talks to the operator. Here we only want its verdict."""
     with contextlib.redirect_stdout(io.StringIO()):
@@ -646,6 +755,7 @@ def main():
         test_physx_env(tmp)
         test_trace(tmp)
         test_mesh(tmp)
+        test_metal(tmp)
         test_refresh(tmp)
         test_freshness(tmp)
     finally:
@@ -655,7 +765,8 @@ def main():
     for label, ok, got, want in results:
         if not ok:
             print("  FAIL  %-46s got %r, wanted %r" % (label, got, want))
-    print("  %d check(s) over fit_jeep, physx_env, trace, mesh, source refresh and freshness"
+    print("  %d check(s) over fit_jeep, physx_env, trace, mesh, the Metal ladder,\n"
+          "  source refresh and freshness"
           % len(results))
     print("\n%d check(s), %d failure(s)" % (len(results), len(failed)))
     return 1 if failed else 0

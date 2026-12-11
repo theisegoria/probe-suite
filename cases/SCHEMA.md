@@ -42,6 +42,37 @@ A geometry block that no mesh can satisfy is the one way this instrument
 breaks silently, which is why a reference solution has to reach rung 7
 before the task is used.
 
+## metal
+
+```yaml
+id: mt-01                       # unique
+title: Torus in Metal           # shown in the results table
+draw:                           # what the fixed host does with the shader
+  vertices: 6912                # drawn as a triangle list, no vertex buffers
+  size: 512                     # the square target, in pixels
+  light: [0.5, 0.8, 0.35]       # toward the light; normalised before it is passed
+prompt: |                       # given to the model verbatim
+  ...
+image:
+  coverage: {min: 0.25, max: 0.42}   # rung 4, on the first frame
+  background_components: 2           # rung 4
+  min_silhouette_mirror: 0.97        # rung 4
+  min_shading_spread: 8.0            # rung 5
+  max_cull_difference: 3.0           # rung 6: first frame against the culled one
+  min_light_difference: 15.0         # rung 7: first frame against the relit one
+  max_mirror_difference: 6.0         # rung 7: first frame against the relit one, mirrored
+```
+
+The three differences are mean absolute differences per channel, 0 to 255,
+over the pixels that are object in either frame. The rung 7 pair only makes
+sense for a scene that is left to right symmetric with the camera on the
+plane of symmetry, so a task that sets them has to say where the camera is.
+Leaving a key out skips its check.
+
+The prompt has to state everything the host fixes, because the shader
+cannot ask: the entry point names, the vertex count, the formats, the
+winding, and the layout of buffer 0. They are listed in `docs/metal.md`.
+
 ## jeep
 
 ```yaml
